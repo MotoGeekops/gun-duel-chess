@@ -1,13 +1,13 @@
 /**
- * Real Weapon & Sci-Fi Laser Blaster Sound Effects Catalog.
+ * High-Definition Stereo Real Weapon & Sci-Fi Laser Blaster Sound Effects Catalog.
  *
- * All 12 clips live locally under `public/audio/weapons/*.mp3`,
- * trimmed to zero-latency combat transients and loudness-normalized:
- * - Real firearm shots & rocket launch: OpenGameArt (Michel Baradari, CC-BY 3.0;
- *   Vincent Sevedge live-fire Mosin-Nagant bolt-action sniper, CC-BY 3.0)
- * - Real mechanical weapon reloads: OpenGameArt (CC0 Public Domain)
- * - King Laser Blaster (charge, heavy blaster fire, energy-cell reload), shotgun pump rack,
- *   & battlefield explosion: Mixkit (free royalty-free Mixkit Sound Effects License)
+ * All 12 clips live locally under `public/audio/weapons/*.mp3` (48 kHz stereo @ 192 kbps),
+ * dual-mic blended with full un-chopped natural acoustic tails and smooth exponential fades:
+ * - Real live-fire gunshots & mechanical foley (Walther PPQ 9mm, Benelli Nova 12-gauge,
+ *   Tikka T3 .30-06 sniper, AK-47 7.62mm, AR-15/M4 reloads): The Free Firearm Sound Library
+ *   (96 kHz / 192 kHz 24-bit stereo recordings, CC0 1.0 Public Domain)
+ * - King Laser Blaster (capacitor charge, heavy blaster discharge, energy-cell reload),
+ *   Rocket Launcher & Battlefield Explosion: Mixkit (free royalty-free Mixkit License)
  */
 
 import { resolveUltVoiceUrl } from './ultVoices.js';

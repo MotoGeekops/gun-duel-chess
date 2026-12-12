@@ -31,6 +31,7 @@ class SoundEngine {
     this._voicePlayToken = 0;
     this._activeChargeSource = null;
     this._activeChargeGain = null;
+    this._minigunVoices = [];
   }
 
   ensureContext() {
@@ -121,13 +122,14 @@ class SoundEngine {
   }
 
   /**
-   * Build a lightweight procedural stereo room-reverb impulse response once per AudioContext
-   * so sampled anime SFX & Japanese voices share a warm acoustic decay tail with zero dry cutoffs.
+   * Build a lush procedural stereo room-reverb impulse response once per AudioContext
+   * so HD stereo weapons, anime SFX, and Japanese voices share a warm acoustic decay tail
+   * with smooth early reflections and zero dry cutoffs.
    */
   _ensureReverbBus(ctx) {
     if (this._reverbBus) return this._reverbBus;
-    const sampleRate = ctx.sampleRate || 44100;
-    const dur = 0.95;
+    const sampleRate = ctx.sampleRate || 48000;
+    const dur = 1.45;
     const length = Math.floor(sampleRate * dur);
     const ir = ctx.createBuffer(2, length, sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -135,11 +137,11 @@ class SoundEngine {
       let lp = 0;
       for (let i = 0; i < length; i++) {
         const t = i / length;
-        // Soft early-reflection swell + smooth exponential tail
-        const env = Math.min(1, i / (sampleRate * 0.018)) * Math.pow(1 - t, 2.9);
+        // Natural early-reflection onset + long warm exponential decay all the way to silence
+        const env = Math.min(1, i / (sampleRate * 0.014)) * Math.pow(1 - t, 3.2);
         const white = Math.random() * 2 - 1;
-        // Gentle one-pole lowpass damping so tail gets warmer over time
-        const alpha = 0.36 - 0.22 * t;
+        // Progressive high-frequency air absorption so late reflections bloom warmly
+        const alpha = 0.42 - 0.28 * t;
         lp = lp + alpha * (white - lp);
         data[i] = lp * env;
       }
@@ -148,7 +150,7 @@ class SoundEngine {
     convolver.buffer = ir;
     const damp = ctx.createBiquadFilter();
     damp.type = 'lowpass';
-    damp.frequency.value = 3400;
+    damp.frequency.value = 3800;
     const wetMaster = ctx.createGain();
     wetMaster.gain.value = this.muted ? 0 : Math.max(0, this.masterVolume * 0.96);
     convolver.connect(damp);
@@ -207,26 +209,27 @@ class SoundEngine {
   }
 
   /**
-   * Dedicated punchy weapon mastering bus: preserves sharp firearm & laser-blaster transients,
-   * controls rapid-fire dynamics (minigun bursts) without clipping, and blends subtle room air.
+   * Dedicated HD stereo weapon mastering bus: preserves crisp 48kHz firearm & laser transients,
+   * glues rapid-fire bursts transparently, and blends natural acoustic room reflections so every
+   * shot decays organically into the arena with zero abrupt cutoffs.
    */
   _ensureWeaponBus(ctx) {
     if (this._weaponInput && this._weaponGain) return this._weaponInput;
     const input = ctx.createGain();
     input.gain.value = 1.0;
 
-    // Gentle low-end body + crisp high-frequency transient clarity
+    // Gentle low-end body warmth without muddying stereo detail
     const punch = ctx.createBiquadFilter();
     punch.type = 'lowshelf';
-    punch.frequency.value = 150;
-    punch.gain.value = 1.4;
+    punch.frequency.value = 120;
+    punch.gain.value = 1.0;
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -11;
-    comp.knee.value = 10;
-    comp.ratio.value = 4.2;
-    comp.attack.value = 0.002;
-    comp.release.value = 0.11;
+    comp.threshold.value = -10;
+    comp.knee.value = 14;
+    comp.ratio.value = 3.2;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.16;
 
     const master = ctx.createGain();
     master.gain.value = this.muted ? 0 : Math.max(0, this.masterVolume * 0.96);
@@ -235,10 +238,10 @@ class SoundEngine {
     punch.connect(comp);
     comp.connect(master);
 
-    // Subtle arena acoustic room tail (drier than abilities so rapid shots stay razor-tight)
+    // Rich stereo arena reverb send so every gunshot & laser tail melts smoothly into the room
     const rev = this._ensureReverbBus(ctx);
     const revSend = ctx.createGain();
-    revSend.gain.value = 0.14;
+    revSend.gain.value = 0.22;
     comp.connect(revSend);
     revSend.connect(rev.input);
 
@@ -403,9 +406,8 @@ class SoundEngine {
   }
 
   /**
-   * Play a cached real weapon / laser blaster sample through the punchy weapon mastering bus.
-   * Returns true if played immediately from cache; otherwise queues async decode
-   * and returns false so the caller can play its instant procedural fallback.
+   * Play a cached HD stereo weapon / laser blaster sample through the weapon mastering bus.
+   * Preserves the full mastered decay tail and feathers out organically via exponential smoothing.
    */
   _playWeaponSample(key, { gain = 0.85, rate = 1.0, rateJitter = 0, delay = 0, trackAs = null } = {}) {
     if (this.muted || this.masterVolume <= 0.001) return true;
@@ -434,13 +436,14 @@ class SoundEngine {
     const startTime = ctx.currentTime + Math.max(0, delay);
     const playDur = buf.duration / finalRate;
     const targetGain = Math.max(0.01, gain);
-    const fadeOutDur = Math.min(0.09, playDur * 0.16);
+    // Gentle safety tail feather only over the very last fraction (clips already decay naturally to silence)
+    const featherDur = Math.min(0.24, playDur * 0.14);
+    const featherStart = startTime + Math.max(0.01, playDur - featherDur);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, startTime);
     g.gain.linearRampToValueAtTime(targetGain, startTime + 0.002);
-    g.gain.setValueAtTime(targetGain, startTime + Math.max(0.008, playDur - fadeOutDur));
-    g.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.015, playDur - 0.004));
+    g.gain.setTargetAtTime(0.0001, featherStart, Math.max(0.015, featherDur / 3.8));
 
     src.connect(g);
     g.connect(bus);
@@ -454,13 +457,33 @@ class SoundEngine {
           this._activeChargeGain = null;
         }
       };
+    } else if (trackAs === 'minigun') {
+      // Soft voice-stealing cap (12 voices) so rapid bursts stay clean while final rounds ring out completely
+      const entry = { src, gain: g };
+      this._minigunVoices.push(entry);
+      src.onended = () => {
+        const idx = this._minigunVoices.indexOf(entry);
+        if (idx >= 0) this._minigunVoices.splice(idx, 1);
+      };
+      while (this._minigunVoices.length > 12) {
+        const oldest = this._minigunVoices.shift();
+        try {
+          const now = ctx.currentTime;
+          oldest.gain.gain.cancelScheduledValues(now);
+          oldest.gain.gain.setValueAtTime(Math.max(0.0001, oldest.gain.gain.value), now);
+          oldest.gain.gain.setTargetAtTime(0.0001, now, 0.045);
+          oldest.src.stop(now + 0.22);
+        } catch {
+          // already finished
+        }
+      }
     }
 
     src.start(startTime);
     return true;
   }
 
-  /** Cleanly fade out an in-progress King laser blaster charge sound (on cancel, reload, or fire). */
+  /** Smoothly crossfade out an in-progress King laser blaster charge sound (on cancel, reload, or fire). */
   stopPlasmaCharge() {
     if (!this._activeChargeSource) return;
     const src = this._activeChargeSource;
@@ -472,8 +495,8 @@ class SoundEngine {
         const now = this.ctx.currentTime;
         g.gain.cancelScheduledValues(now);
         g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
-        src.stop(now + 0.045);
+        g.gain.setTargetAtTime(0.0001, now, 0.032);
+        src.stop(now + 0.14);
       } else {
         src.stop();
       }
@@ -510,13 +533,12 @@ class SoundEngine {
     const startTime = ctx.currentTime + Math.max(0, delay);
     const playDur = buf.duration / finalRate;
     const targetGain = Math.max(0.01, gain);
-    const fadeOutDur = Math.min(0.18, playDur * 0.18);
+    const fadeOutDur = Math.min(0.24, playDur * 0.2);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, startTime);
     g.gain.linearRampToValueAtTime(targetGain, startTime + 0.006);
-    g.gain.setValueAtTime(targetGain, startTime + Math.max(0.01, playDur - fadeOutDur));
-    g.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.02, playDur - 0.01));
+    g.gain.setTargetAtTime(0.0001, startTime + Math.max(0.01, playDur - fadeOutDur), Math.max(0.02, fadeOutDur / 3.6));
 
     src.connect(g);
     g.connect(bus);
@@ -803,42 +825,39 @@ class SoundEngine {
     });
   }
 
-  // --- Real Weapon & Laser Blaster SFX (sampled with procedural fallback) ---
-  /** Pawn Tactical Pistol: crisp real semi-auto handgun report. */
+  // --- HD Stereo Real Weapon & Laser Blaster SFX (sampled with procedural fallback) ---
+  /** Pawn Tactical Pistol: 96kHz dual-mic Walther PPQ 9mm stereo gunshot with full natural tail. */
   playPistol() {
-    if (this._playWeaponSample('pistol', { gain: 0.78, rateJitter: 0.045 })) return;
+    if (this._playWeaponSample('pistol', { gain: 0.84, rateJitter: 0.035 })) return;
     this._noise(0.09, 'bandpass', 1800, 1.2, 0.22);
     this._tone(420, 110, 0.08, 'square', 0.14);
   }
 
-  /** Knight Combat Shotgun: heavy 12-gauge blast followed by a crisp steel pump rack. */
+  /** Knight Combat Shotgun: 96kHz dual-mic Benelli Nova 12-gauge blast + 192kHz steel pump rack. */
   playShotgun() {
-    if (this._playWeaponSample('shotgun', { gain: 0.9, rateJitter: 0.03 })) return;
+    if (this._playWeaponSample('shotgun', { gain: 0.94, rateJitter: 0.025 })) return;
     this._noise(0.22, 'lowpass', 1400, 0.7, 0.34);
     this._tone(160, 45, 0.18, 'sawtooth', 0.24);
   }
 
-  /** Bishop Sniper Rifle: live-fire high-caliber bolt-action rifle crack & metallic bolt cycle. */
+  /** Bishop Sniper Rifle: 96kHz dual-mic Tikka T3 .30-06 supersonic crack, bolt cycle & canyon echo. */
   playSniper() {
-    if (this._playWeaponSample('sniper', { gain: 0.92, rateJitter: 0.025 })) return;
+    if (this._playWeaponSample('sniper', { gain: 0.96, rateJitter: 0.02 })) return;
     this._noise(0.18, 'highpass', 1200, 1.0, 0.28);
     this._tone(1100, 180, 0.22, 'sawtooth', 0.2);
     this._tone(240, 60, 0.25, 'triangle', 0.2);
   }
 
-  /** Rook Rocket Launcher: real shoulder-fired ignition thump + propellant roar. */
+  /** Rook Rocket Launcher: stereo heavy rocket ignition blast + smooth propellant whoosh decay. */
   playRocket() {
-    if (this._playWeaponSample('rocket', { gain: 0.88, rateJitter: 0.035 })) return;
+    if (this._playWeaponSample('rocket', { gain: 0.92, rateJitter: 0.03 })) return;
     this._noise(0.32, 'bandpass', 750, 0.9, 0.24);
     this._tone(220, 90, 0.28, 'sawtooth', 0.16);
   }
 
-  /** Weapon & grenade explosion: real battlefield detonation + sub-bass reinforcement. */
+  /** Weapon & grenade explosion: full-tail stereo battlefield detonation. */
   playExplosion() {
-    if (this._playWeaponSample('explosion', { gain: 0.92, rateJitter: 0.05 })) {
-      this._tone(84, 24, 0.42, 'sine', 0.24);
-      return;
-    }
+    if (this._playWeaponSample('explosion', { gain: 0.95, rateJitter: 0.04 })) return;
     this._noise(0.05, 'highpass', 2400, 0.8, 0.22);
     this._noise(0.45, 'lowpass', 520, 0.8, 0.42);
     this._tone(110, 28, 0.42, 'sine', 0.34);
@@ -848,32 +867,32 @@ class SoundEngine {
     }
   }
 
-  /** Queen Rotary Minigun: tight chaingun single-round crack tuned for rapid-fire bursts. */
+  /** Queen Rotary Minigun: 96kHz dual-mic 7.62mm stereo punch with smooth ring-out on release. */
   playMinigun() {
-    if (this._playWeaponSample('minigun', { gain: 0.58, rateJitter: 0.06 })) return;
+    if (this._playWeaponSample('minigun', { gain: 0.62, rateJitter: 0.055, trackAs: 'minigun' })) return;
     this._noise(0.045, 'bandpass', 2200, 1.4, 0.15);
     this._tone(300, 120, 0.045, 'square', 0.1);
   }
 
-  /** King Golden Plasma Cannon charge: rising sci-fi laser blaster capacitor whine (0.38s). */
+  /** King Golden Plasma Cannon charge: smooth rising stereo sci-fi laser capacitor swell. */
   playPlasmaCharge() {
-    if (this._playWeaponSample('laserCharge', { gain: 0.72, rateJitter: 0.02, trackAs: 'plasmaCharge' })) return;
+    if (this._playWeaponSample('laserCharge', { gain: 0.72, rateJitter: 0.015, trackAs: 'plasmaCharge' })) return;
     this._tone(220, 740, 0.42, 'sine', 0.12);
   }
 
-  /** King Golden Plasma Cannon fire: heavy sci-fi laser blaster cannon discharge. */
+  /** King Golden Plasma Cannon fire: full-tail stereo heavy sci-fi laser blaster cannon discharge. */
   playPlasmaFire() {
     this.stopPlasmaCharge();
-    if (this._playWeaponSample('laserFire', { gain: 0.92, rateJitter: 0.035 })) return;
+    if (this._playWeaponSample('laserFire', { gain: 0.96, rateJitter: 0.03 })) return;
     this._tone(960, 160, 0.34, 'sawtooth', 0.24);
     this._tone(480, 90, 0.32, 'sine', 0.22);
     this._noise(0.18, 'bandpass', 2600, 1.8, 0.18);
   }
 
-  /** Real per-weapon reload sound (pistol mag/slide, shotgun shells/pump, rifle bolt, laser cell). */
+  /** Real 192kHz/48kHz stereo per-weapon reload sound (Walther PPQ, Benelli Nova, AR-15, Laser cell). */
   playReload(weaponType = 'p') {
     const key = PIECE_RELOAD_SFX_KEY[weaponType] || 'reloadPistol';
-    if (this._playWeaponSample(key, { gain: 0.74, rateJitter: 0.02 })) return;
+    if (this._playWeaponSample(key, { gain: 0.78, rateJitter: 0.015 })) return;
     this._tone(380, 520, 0.07, 'triangle', 0.09, 0);
     this._tone(620, 780, 0.08, 'triangle', 0.1, 0.09);
   }

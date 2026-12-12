@@ -72,8 +72,8 @@ A 3D browser chess & first-person shooter game built with **Three.js** and **Vit
   - Procedural 3D FPS viewmodels with recoil, reload animations, spinning minigun barrels, charging plasma coils, muzzle flash lighting, and Bishop sniper scope zoom.
   - Every non-Pawn piece packs a signature tactical ability (`E`), secondary tactical ability (`Q`), and mid-duel **Ultimate** (`F`) with kinetic anime cut-in banners and VFX.
 - **Real Weapon Audio, Laser Blaster & Anime Ultimates**:
-  - **12 real-world & studio-mastered weapon SFX** (`public/audio/weapons/*.mp3`): real tactical pistol, 12-gauge combat shotgun with steel pump rack, live-fire bolt-action Mosin-Nagant sniper rifle, shoulder-fired rocket launcher, battlefield explosions, rapid-fire rotary minigun, **King's sci-fi laser blaster** (capacitor charge, heavy blaster discharge, energy-cell reload), and per-weapon mechanical reloads.
-  - **26 modern-anime ability SFX** (`public/audio/abilities/*.mp3`) and **10 Japanese anime Ultimate voice-overs** (`public/audio/ult/*.mp3`) routed through dedicated mastering buses with arena room reverb.
+  - **12 HD stereo weapon SFX** (`public/audio/weapons/*.mp3`, 48 kHz stereo @ 192 kbps with full natural decay tails): dual-mic live-fire **Walther PPQ 9mm** pistol, **Benelli Nova 12-gauge** pump shotgun, **Tikka T3 .30-06** bolt-action sniper rifle, **7.62mm** rapid-fire rotary minigun, stereo **rocket launcher** & **battlefield explosion**, **King's sci-fi laser blaster** (capacitor charge, heavy blaster discharge, energy-cell reload), and 192 kHz real mechanical weapon reloads.
+  - **26 modern-anime ability SFX** (`public/audio/abilities/*.mp3`) and **10 Japanese anime Ultimate voice-overs** (`public/audio/ult/*.mp3`) routed through dedicated mastering buses with a warm 1.45s stereo room reverb tail.
 - **Play Solo vs. CPU or Local 2P Split-Screen**:
   - Environment-aware combat bot that uses cover, launch pads, abilities, and Ultimates — plus vertical split-screen local versus mode on a single keyboard/mouse (and mobile touch controls).
 
@@ -169,10 +169,8 @@ gun-duel-chess/
 
 ## 🎧 Audio Credits
 
-- **Real Weapon Shots, Chaingun & Rocket Launch**: [Michel Baradari](https://opengameart.org/users/michel-baradari) (`apollo-music.de`) via OpenGameArt ([CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
-- **Live-Fire Bolt-Action Sniper Rifle**: Vincent Sevedge via OpenGameArt ([CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
-- **Real Mechanical Weapon Reloads**: OpenGameArt community contributors ([CC0 Public Domain](https://creativecommons.org/publicdomain/zero/1.0/)).
-- **King Laser Blaster (Charge, Fire, Energy Reload), Shotgun Pump & Battlefield Explosion**: [Mixkit](https://mixkit.co/free-sound-effects/) (Mixkit Free Sound Effects License).
+- **Live-Fire Real Firearms & Mechanical Reload Foley (96 kHz / 192 kHz 24-bit Stereo)**: [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (Ben Jaszczak, Brian Nelson, Kevin Heras & Matthew Nanney — [CC0 1.0 Public Domain](https://creativecommons.org/publicdomain/zero/1.0/)).
+- **King Laser Blaster (Charge, Heavy Blaster Fire, Energy Reload), Rocket Launcher & Battlefield Explosion (Stereo)**: [Mixkit](https://mixkit.co/free-sound-effects/) (Mixkit Free Sound Effects License).
 - **Modern Anime Ability SFX & Japanese Ultimate Voice-Overs**: [SoundEffect-Lab / 効果音ラボ](https://soundeffect-lab.info/) and [YouFulca](https://youfulca.com/) (free game audio material).
 
 ---
